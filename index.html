@@ -305,8 +305,15 @@ addEventListener('blur',()=>{NET.loc.h=0});
 /* ---------- gamepads: pad 1 = player 1, pad 2 = player 2; online, any pad plays for you ----------
    A light (J) · X heavy (K) · B combo (L) · Y or RB ultimate (U) · D-pad / left stick to move · Start pause · Back/Select to go back */
 const PADS={};
-function padBits(g){const b=i=>g.buttons[i]&&g.buttons[i].pressed,ax=g.axes||[],x=ax[0]||0,y=ax[1]||0,o={};
- o.U=b(12)||y<-0.55;o.D=b(13)||y>0.55;o.Lt=b(14)||x<-0.55;o.Rt=b(15)||x>0.55;o.J=b(0);o.K=b(2);o.L=b(1);o.X=b(3)||b(5);o.G=b(4)||b(6)||b(7);o.ST=b(9);o.BK=b(8);return o}
+// left stick: round dead zone, then 8 clean directions (45° slices: straight up = jump, up-forward = jump forward…).
+// A direction turns on past 0.45 of the stick and stays on until it drops under 0.3, so it never flickers (no double jumps).
+const STICK={on:0.45,off:0.3};
+function stickDirs(x,y,prev){const m=Math.hypot(x,y),o={U:false,D:false,Lt:false,Rt:false},held=prev.U||prev.D||prev.Lt||prev.Rt;
+ if(m<(held?STICK.off:STICK.on))return o;const a=Math.atan2(-y,x)*180/Math.PI;// 0 = right, 90 = up
+ const s=((Math.round(a/45)%8)+8)%8;// 0 R, 1 UR, 2 U, 3 UL, 4 L, 5 DL, 6 D, 7 DR
+ o.Rt=s===0||s===1||s===7;o.U=s===1||s===2||s===3;o.Lt=s===3||s===4||s===5;o.D=s===5||s===6||s===7;return o}
+function padBits(g){const b=i=>g.buttons[i]&&g.buttons[i].pressed,ax=g.axes||[],x=ax[0]||0,y=ax[1]||0,o={},st=stickDirs(x,y,PADS[g.index]||{});
+ o.U=b(12)||st.U;o.D=b(13)||st.D;o.Lt=b(14)||st.Lt;o.Rt=b(15)||st.Rt;o.J=b(0);o.K=b(2);o.L=b(1);o.X=b(3)||b(5);o.G=b(4)||b(6)||b(7);o.ST=b(9);o.BK=b(8);return o}
 function padDown(pi,k){au();const pl=pi?1:0,two=pi>0;
  if(k==='ST'){if(NET.on&&(scene==='fight'||scene==='vs'||scene==='champ')){if(NET.side<0)netBack();return}
   if(['fight','arm','vs'].includes(scene)&&!NET.on){togglePause();return}if(PAUSE){togglePause();return}menuPress.push({m:two?'ok2':'ok',p:pl+1});return}
