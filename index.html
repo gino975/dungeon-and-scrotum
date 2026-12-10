@@ -86,23 +86,29 @@ const CH={
   moves:[['DFL','dagger','Dagger Throw',10],['DBL','bow','Bow Shot',15],['FDFL','sneak','Sneak Attack',30],['BDFKL','airarrows','Air Arrows',30]],ulti:['shadow','Shadow Fade'],
   quotes:['Lost your purse?','Behind you.','One last drink?']}
 };
-const IDS=Object.keys(CH);for(const id of IDS){CH[id].hp=Math.round(CH[id].hp*1.4);CH[id].spd*=1.3}
+const IDS=Object.keys(CH);for(const id of IDS){CH[id].hp=Math.round(CH[id].hp*1.8);CH[id].spd*=1.3}
 const BEAR_SECRET='DDFFL';
 const ARROW={F:'→',B:'←',U:'↑',D:'↓',J:'J',K:'K',L:'L'};
 // side panels: basic moves + the fighter's own combos, with that player's keys
-const PKEYS=[{J:'J',K:'K',L:'L',X:'U',U:'W',D:'S',mv:'W A S D'},{J:',',K:'.',L:'/',X:'M',U:'↑',D:'↓',mv:'↑ ← ↓ →'}];
+const PKEYS=[{J:'J',K:'K',L:'L',X:'U',U:'W',D:'S',G:'Space',mv:'W A S D',pz:'<kbd>Esc</kbd><kbd>P</kbd>'},{J:',',K:'.',L:'/',X:'M',U:'↑',D:'↓',G:'R-Shift',mv:'↑ ← ↓ →',pz:'<kbd>Esc</kbd><kbd>P</kbd>'}];
+// gamepad labels (standard layout: A bottom, B right, X left, Y top)
+const PADK={J:'A',K:'X',L:'B',X:'Y',U:'↑',D:'↓',G:'LB',mv:'✚ Stick',pz:'<kbd>Start</kbd>'};
+const PADP=[false,false];// is this player on a gamepad (panel shows pad buttons)
 let sideKey='';
-function sidePanel(p,id,label){const k=PKEYS[p],c=CH[id],kb=s=>s.split('').map(x=>'<kbd>'+esc(x==='F'?'→':x==='B'?'←':x==='U'?'↑':x==='D'?'↓':k[x]||x)+'</kbd>').join('');
+function sidePanel(p,id,label,k){k=k||PKEYS[p];const c=CH[id],kb=s=>s.split('').map(x=>'<kbd>'+esc(x==='F'?'→':x==='B'?'←':x==='U'?'↑':x==='D'?'↓':k[x]||x)+'</kbd>').join('');
  const row=(a,b)=>`<div class="r"><span>${a}</span><span>${b}</span></div>`;
  let h=`<div class="who">${label}</div><div class="nm">${esc(c.name)}</div><div class="cl">${esc(c.cls)}</div>`;
- h+='<h4>BASIC MOVES</h4>'+row('Move','<kbd>'+k.mv.split(' ').join('</kbd><kbd>')+'</kbd>')+row('Attack',kb('J')+kb('J')+kb('J'))+row('Heavy',kb('K'))+row('Sweep',kb('D')+'+'+kb('K'))+row('Air attack',kb('U')+' '+kb('J'))+row('Grab',kb('J')+'+'+kb('K'))+row('Block','hold '+kb('B'))+row('Pause / Quit','<kbd>Esc</kbd><kbd>P</kbd>');
+ h+='<h4>BASIC MOVES</h4>'+row('Move','<kbd>'+k.mv.split(' ').join('</kbd><kbd>')+'</kbd>')+row('Attack',kb('J')+kb('J')+kb('J'))+row('Heavy',kb('K'))+row('Sweep',kb('D')+'+'+kb('K'))+row('Air attack',kb('U')+' '+kb('J'))+row('Grab',kb('J')+'+'+kb('K'))+row('Block','hold '+kb('B')+' or '+kb('G'))+row(mode==='online'?'Leave (spectator)':'Pause / Quit',k.pz);
  h+='<h4>COMBOS</h4>'+(id==='singe'?row('Dash',kb('D')):'')+c.moves.map(m=>row(esc(m[2]),kb(m[0]))).join('')+(id==='singe'?row('Parry','<kbd>←</kbd> then '+kb('J')):'')+(id==='gabe'?row('Secret (bear)',kb('DDFFL')):'');
  h+='<h4>ULTIMATE</h4>'+row(esc(c.ulti[1]),kb('X')+(id==='jg'?' then '+kb('J'):''));
  h+='<div class="tip">→ toward your opponent · ← away from them</div>';return h}
 function updSides(){let a,b,la='PLAYER 1',lb=mode==='1p'?'CPU':'PLAYER 2';
  if(scene==='select'){a=IDS[sel.p[0]];b=IDS[sel.p[1]]}else{a=picks[0];b=picks[1]}
- const key=a+b+lb;if(key===sideKey)return;sideKey=key;
- document.getElementById('sideL').innerHTML=sidePanel(0,a,la);document.getElementById('sideR').innerHTML=sidePanel(1,b,lb)}
+ // online: everyone plays on their own keyboard with W A S D + J K L U (or a gamepad), whatever side they are on
+ let ka=PADP[0]?PADK:PKEYS[0],kb2=PADP[1]?PADK:PKEYS[1];
+ if(mode==='online'){const c=NET.S&&NET.S.cur,me=NET.side,mine=PADP[0]?PADK:PKEYS[0];la=((c&&c.na)||'PLAYER 1')+(me===0?' · YOU':'');lb=((c&&c.nb)||'PLAYER 2')+(me===1?' · YOU':'');ka=me===0?mine:PKEYS[0];kb2=me===1?mine:PKEYS[0]}
+ const key=a+b+la+lb+PADP+mode;if(key===sideKey)return;sideKey=key;
+ document.getElementById('sideL').innerHTML=sidePanel(0,a,la,ka);document.getElementById('sideR').innerHTML=sidePanel(1,b,lb,kb2)}
 
 /* ---------- images et pixelisation ---------- */
 const IMG={};
@@ -276,7 +282,7 @@ function schedule(){if(!AC||!musName)return;const s=SONGS[musName],dt=60/s.bpm/2
  musNext+=dt;musStep++}}
 
 /* ---------- entrées ---------- */
-const KEYS={p1:{KeyW:'U',KeyS:'D',KeyA:'Lt',KeyD:'Rt',KeyJ:'J',KeyK:'K',KeyL:'L',KeyU:'X'},p2:{ArrowUp:'U',ArrowDown:'D',ArrowLeft:'Lt',ArrowRight:'Rt',Numpad1:'J',Comma:'J',Numpad2:'K',Period:'K',Numpad3:'L',Slash:'L',Numpad0:'X',KeyM:'X'}};
+const KEYS={p1:{KeyW:'U',KeyS:'D',KeyA:'Lt',KeyD:'Rt',KeyJ:'J',KeyK:'K',KeyL:'L',KeyU:'X',Space:'G'},p2:{ShiftRight:'G',Numpad5:'G',ArrowUp:'U',ArrowDown:'D',ArrowLeft:'Lt',ArrowRight:'Rt',Numpad1:'J',Comma:'J',Numpad2:'K',Period:'K',Numpad3:'L',Slash:'L',Numpad0:'X',KeyM:'X'}};
 const held={p1:{},p2:{}},press={p1:[],p2:[]};let menuPress=[];
 let PAUSE=null;
 function togglePause(){if(PAUSE){PAUSE=null;SFX.back()}else{PAUSE={i:0};SFX.sel();for(const p of ['p1','p2'])for(const k in held[p])held[p][k]=0}}
@@ -294,7 +300,29 @@ addEventListener('keydown',e=>{au();if(['ArrowUp','ArrowDown','ArrowLeft','Arrow
  if(PAUSE){const m={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyJ:'ok',Enter:'ok',Space:'ok',Comma:'ok2',Numpad1:'ok2'}[e.code];if(m)menuPress.push({m,p:1});return}
  for(const p of ['p1','p2']){const k=KEYS[p][e.code];if(k){held[p][k]=1;press[p].push({k,t:NOW()})}}
  const m={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyJ:'ok',Enter:'ok',Space:'ok',Comma:'ok2',Numpad1:'ok2',KeyK:'back',Escape:'back',Period:'back2',Numpad2:'back2'}[e.code];if(m)menuPress.push({m,p:['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Comma','Numpad1','Period','Numpad2'].includes(e.code)?2:1})});
+addEventListener('keydown',e=>{if(NET.on){if(KEYS.p1[e.code]||KEYS.p2[e.code])PADP[0]=false}else{if(KEYS.p1[e.code])PADP[0]=false;if(KEYS.p2[e.code])PADP[1]=false}});
 addEventListener('blur',()=>{NET.loc.h=0});
+/* ---------- gamepads: pad 1 = player 1, pad 2 = player 2; online, any pad plays for you ----------
+   A light (J) · X heavy (K) · B combo (L) · Y or RB ultimate (U) · D-pad / left stick to move · Start pause · Back/Select to go back */
+const PADS={};
+function padBits(g){const b=i=>g.buttons[i]&&g.buttons[i].pressed,ax=g.axes||[],x=ax[0]||0,y=ax[1]||0,o={};
+ o.U=b(12)||y<-0.55;o.D=b(13)||y>0.55;o.Lt=b(14)||x<-0.55;o.Rt=b(15)||x>0.55;o.J=b(0);o.K=b(2);o.L=b(1);o.X=b(3)||b(5);o.G=b(4)||b(6)||b(7);o.ST=b(9);o.BK=b(8);return o}
+function padDown(pi,k){au();const pl=pi?1:0,two=pi>0;
+ if(k==='ST'){if(NET.on&&(scene==='fight'||scene==='vs'||scene==='champ')){if(NET.side<0)netBack();return}
+  if(['fight','arm','vs'].includes(scene)&&!NET.on){togglePause();return}if(PAUSE){togglePause();return}menuPress.push({m:two?'ok2':'ok',p:pl+1});return}
+ if(k==='BK'){if(PAUSE){togglePause();return}if(NET.on&&scene==='fight')return;menuPress.push({m:two?'back2':'back',p:pl+1});return}
+ if(NET.on&&scene==='fight'){PADP[0]=true;NET.loc.h|=KB[k];NET.loc.p|=KB[k];return}
+ if(scene==='online'&&NET.state==='name'){if(k==='J')netConfirm();if(k==='L')netBack();return}
+ if(scene==='online'&&NET.state==='typing'){if(k==='L')netBack();return}
+ if(PAUSE){const m={U:'up',D:'down',J:'ok'}[k];if(m)menuPress.push({m,p:1});return}
+ if(NET.on)PADP[0]=true;else PADP[pl]=true;
+ const p=two?'p2':'p1';held[p][k]=1;press[p].push({k,t:NOW()});
+ const m={U:'up',D:'down',Lt:'left',Rt:'right',J:two?'ok2':'ok',L:two?'back2':'back'}[k];if(m)menuPress.push({m,p:pl+1})}
+function padUp(pi,k){if(KB[k]==null)return;if(NET.on)NET.loc.h&=~KB[k];const p=pi?'p2':'p1';held[p][k]=0}
+function padPoll(){if(!navigator.getGamepads)return;let L;try{L=[...navigator.getGamepads()].filter(g=>g&&g.connected)}catch(e){return}
+ L.forEach((g,n)=>{const pi=Math.min(n,1),cur=padBits(g),prev=PADS[g.index]||{};for(const k in cur){if(cur[k]&&!prev[k])padDown(pi,k);else if(!cur[k]&&prev[k])padUp(pi,k)}PADS[g.index]=cur})}
+addEventListener('gamepadconnected',()=>{sideKey=''});
+addEventListener('gamepaddisconnected',e=>{delete PADS[e.gamepad.index]});
 addEventListener('keyup',e=>{if(NET.on){const k=KEYS.p1[e.code]||KEYS.p2[e.code];if(k)NET.loc.h&=~KB[k]}for(const p of ['p1','p2']){const k=KEYS[p][e.code];if(k)held[p][k]=0}});
 cv.addEventListener('pointerdown',e=>{au();cv.focus();const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*800,y=(e.clientY-r.top)/r.height*450;
  for(const b of NET.BT)if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){b.fn();return}
@@ -329,7 +357,7 @@ function applyHit(att,def,h){
  if(def.inv>0||ON(def,'shadow'))return false;
  if(ON(def,'riposte')&&!h.proj){def.fx.riposte=0;ripBlast(def,att);return false}
  if(def.id==='singe'&&!h.unblock&&frameN-def.lastBack<10&&def.y>=GROUND&&!def.mv&&def.stun<=0){def.fx.parry=30;def.parryT=att;if(att.mv)att.mv.hit=1;SFX.parry();spark(def.x+def.face*10,def.y-50,1);pop(def.x,def.y-90,'PARRY!','#7ad8ff');stop=8;return false}
- const back=def.face>0?held[def.ctl]?.Lt:held[def.ctl]?.Rt;
+ const back=(def.face>0?held[def.ctl]?.Lt:held[def.ctl]?.Rt)||held[def.ctl]?.G;
  const blocking=!h.unblock&&def.y>=GROUND&&!def.mv&&def.stun<=0&&!ON(def,'sleep')&&(def.cpu?def.aiBlock:back);
  let d=h.dmg*(h.raw?1:dmgMul(att))*takeMul(def);
  if(ON(def,'sleep')){d*=2;def.sleepHits--;pop(def.x,def.y-95,'x2 !','#b8a0ff');if(def.sleepHits<=0)def.fx.sleep=0}
@@ -430,7 +458,7 @@ function update(f,o){if(f.pinned&&!(o.mv&&o.mv.grab===f))f.pinned=0;
  if(f.ulti>=100&&!f.uFull){f.uFull=1;SFX.chime()}if(f.ulti<100)f.uFull=0;
  const p=f.ctl,h=p?held[p]:(f.ai||{}),ev=p?press[p]:(f.aiPress||[]);f.aiPress=[];
  const fwdKey=f.face>0?'Rt':'Lt',backKey=f.face>0?'Lt':'Rt';
- for(const e of ev){let k=e.k;if(f.save&&(k==='J'||k==='K'||k==='L'))f.save.m++;if(k==='Lt'||k==='Rt'){k=k===fwdKey?'F':'B';if(k==='B')f.lastBack=frameN}f.buf.push({k,t:e.t});if(f.buf.length>10)f.buf.shift()}
+ for(const e of ev){let k=e.k;if(k==='G'){f.lastBack=frameN;continue}if(f.save&&(k==='J'||k==='K'||k==='L'))f.save.m++;if(k==='Lt'||k==='Rt'){k=k===fwdKey?'F':'B';if(k==='B')f.lastBack=frameN}f.buf.push({k,t:e.t});if(f.buf.length>10)f.buf.shift()}
  const finW=phase==='finish'&&FIN&&f===FIN.w&&!FIN.act;const busy=f.stun>0||f.bstun>0||f.kd||ON(f,'sleep')||(phase!=='fight'&&!finW);
  if(ON(f,'sleep')&&frameN%30===0)texts.push({x:f.x+8,y:f.y-80,t:0,type:'z'});
  if(f.stun>0){f.stun--;if(f.stun<=0&&f.kd&&f.y>=GROUND&&f.hp>0){f.kd=0;f.inv=20}}if(f.bstun>0)f.bstun--;
@@ -451,7 +479,7 @@ function update(f,o){if(f.pinned&&!(o.mv&&o.mv.grab===f))f.pinned=0;
    if(k==='U'&&f.y>=GROUND&&!f.mv){SFX.jump();f.vy=-f.c.jump*(ON(f,'giant')?0.85:1);f.vx=((h.Rt?1:0)-(h.Lt?1:0))*f.c.spd*1.6;f.y-=1}
   }
   if(ON(f,'shadow')){f.vx=((h.Rt?1:0)-(h.Lt?1:0))*3.2;if(f.fx.shadow===1)emerge(f,o)}
-  else if(!f.mv&&f.y>=GROUND){f.crouch=!!h.D&&f.id!=='singe'||(f.id==='singe'&&!!h.D&&!!h.K);const dir=(h.Rt?1:0)-(h.Lt?1:0);const sp=f.c.spd*(ON(f,'giant')?0.6:1)*(ON(f,'bear')?0.85:1)*(sgn(dir)===-f.face?0.7:1);f.vx=f.crouch?0:dir*sp;if(!ON(f,'shadow'))f.face=sgn(o.x-f.x)}
+  else if(!f.mv&&f.y>=GROUND){f.crouch=!!h.D&&f.id!=='singe'||(f.id==='singe'&&!!h.D&&!!h.K);const dir=(h.Rt?1:0)-(h.Lt?1:0);const sp=f.c.spd*(ON(f,'giant')?0.6:1)*(ON(f,'bear')?0.85:1)*(sgn(dir)===-f.face?0.7:1);f.vx=f.crouch?0:dir*sp;if(h.G){f.vx=0;f.crouch=false}if(!ON(f,'shadow'))f.face=sgn(o.x-f.x)}
  }else f.crouch=false;
  if(f.ctl===null&&f.cpu)f.aiBlock=f.ai&&f.ai.blk;
  if(f.mv){const m=f.mv;m.t++;if(m.upd)m.upd(f,m);
@@ -463,7 +491,7 @@ function update(f,o){if(f.pinned&&!(o.mv&&o.mv.grab===f))f.pinned=0;
  if(f.y>=GROUND&&Math.abs(f.vx)>0.5&&!f.kd&&f.stun<=0){f.stepD=(f.stepD||0)+Math.abs(f.vx);if(f.stepD>17){f.stepD=0;SFX.step()}}
  if(f.y>=GROUND){if(f.vy>2.5){dust(f.x,GROUND);SFX.land()}f.y=GROUND;f.vy=0;if(f.stun>0||f.kd)f.vx*=0.8}
  f.x=clamp(f.x,14,W-14);
- const pose=f.mv?f.mv.pose:f.hp<=0||f.kd?'hurt':f.stun>0?'hurt':f.bstun>0?'stance':f.y<GROUND?'jump':f.crouch?'crouch':'idle';f.pt=pose===f.pose?(f.pt||0)+1:0;f.pose=pose}
+ const pose=f.mv?f.mv.pose:f.hp<=0||f.kd?'hurt':f.stun>0?'hurt':f.bstun>0?'stance':f.y<GROUND?'jump':f.crouch?'crouch':held[f.ctl]?.G?'stance':'idle';f.pt=pose===f.pose?(f.pt||0)+1:0;f.pose=pose}
 function grab(f,o){castPose(f,30,'punch');setA(f,'grab');SFX.heavy();if(applyHit(f,o,{dmg:9,stun:30,kb:5,up:3,kd:1,unblock:1,heavy:1}))saveThrow(o,'DEX',12,ok=>{if(ok&&o.hp>0){o.stun=Math.min(o.stun,6);o.kd=0;o.hp=Math.min(o.c.hp,o.hp+5);pop(o.x,o.y-80,'+5','#e8ecf4');pop(o.x,o.y-95,'BREAK FALL','#e8ecf4')}},26);pop(f.x,f.y-95,'GRAB!','#fff')}
 function pushApart(a,b){if(ON(a,'shadow')||ON(b,'shadow')||a.pinned||b.pinned||(a.mv&&a.mv.backstab)||(b.mv&&b.mv.backstab))return;const d=b.x-a.x,min=22;if(Math.abs(d)<min&&Math.abs(a.y-b.y)<60){const p=(min-Math.abs(d))/2*sgn(d||1);a.x-=p;b.x+=p;a.x=clamp(a.x,14,W-14);b.x=clamp(b.x,14,W-14)}}
 
@@ -833,7 +861,12 @@ function drawFin(){const F2=FIN,l=F2.l,w=F2.w;
   if(grow>=1){for(let r=0;r<3;r++){const rr=(k*2+r*30)%90;ctx.globalAlpha=1-rr/90;ctx.strokeStyle='rgba(255,220,140,.9)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,GROUND,wd+rr,(wd+rr)*0.16,0,0,7);ctx.stroke()}ctx.globalAlpha=1;glowAt(x,GROUND,wd*2.5,'#ffcc66',0.6)}
   glowAt(x,top+60,wd*3,'#fff0c0',0.5*grow);ctx.restore()}
  if(F2.ring){const r=F2.ring;r.t++;const rr=r.t*7;ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=Math.max(0,1-r.t/22);ctx.strokeStyle='#ffffff';ctx.lineWidth=3*(1-r.t/22)+0.5;ctx.beginPath();ctx.ellipse(r.x,r.y,rr,rr*0.55,0,0,7);ctx.stroke();ctx.restore();if(r.t>22)F2.ring=null}
- if(F2.pins)for(const p of F2.pins){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.ang!=null?p.ang:Math.atan2(p.ty-p.y+0.01,p.tx-p.x+0.01));ctx.globalAlpha=0.9;ctx.fillStyle='#bff4ff';ctx.fillRect(-12,-1,14,2);ctx.fillRect(0,-3,4,6);ctx.fillStyle='#fff';ctx.fillRect(-12,0,12,1);ctx.restore();ctx.globalAlpha=1}
+ if(F2.pins)for(const p of F2.pins){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.ang!=null?p.ang:Math.atan2(p.ty-p.y+0.01,p.tx-p.x+0.01));
+  // same arrow as the bow shot: wooden shaft, steel head, white fletching (tip at the origin, sunk in a little once stuck)
+  ctx.translate(p.stuck&&!p.fall?-8:-11,0);
+  if(p.go&&!p.stuck){ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=0.35;ctx.fillStyle='#fff2d0';ctx.fillRect(-26,-0.4,16,0.8);ctx.restore()}
+  ctx.fillStyle='#7a4a22';ctx.fillRect(-9,-0.5,16,1);ctx.fillStyle='#c8ccd6';ctx.beginPath();ctx.moveTo(7,-2);ctx.lineTo(11,0);ctx.lineTo(7,2);ctx.fill();
+  ctx.fillStyle='#e8e0d0';ctx.beginPath();ctx.moveTo(-9,0);ctx.lineTo(-12,-2.5);ctx.lineTo(-6,0);ctx.lineTo(-12,2.5);ctx.fill();ctx.restore()}
  for(const g of GIBS){ctx.save();ctx.translate(g.x,g.y);ctx.rotate(g.rot);ctx.scale(g.face,1);ctx.imageSmoothingEnabled=true;ctx.drawImage(g.c,-g.ax,-g.ay,g.c.width/(g.c.k||1),g.c.height/(g.c.k||1));ctx.restore()}}
 
 /* ---------- écrans ---------- */
@@ -1136,7 +1169,7 @@ function seeded(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>
 const realR=fn=>function(){const m=Math.random;Math.random=REALRND;try{return fn.apply(this,arguments)}finally{Math.random=m}};
 for(const k in SFX)if(typeof SFX[k]==='function')SFX[k]=realR(SFX[k]);
 victorySfx=realR(victorySfx);say=realR(say);music=realR(music);speak=realR(speak);charSfx=realR(charSfx);diceRoll=realR(diceRoll);diceLand=realR(diceLand);champPrep=realR(champPrep);
-const KB={U:1,D:2,Lt:4,Rt:8,J:16,K:32,L:64,X:128},KN=Object.keys(KB);
+const KB={U:1,D:2,Lt:4,Rt:8,J:16,K:32,L:64,X:128,G:256},KN=Object.keys(KB);// G = block button
 const NOROOM='Online play needs everyone signed in to Claude, with your friends invited to this game by name (a public link is not enough).';
 const NMAX=6,TMIN=4;
 const NET={on:false,room:null,r:null,role:null,code:'',name:'',nmEdit:'',after:'host',state:'menu',mi:0,msg:'',tok:0,t0:0,me:null,hostId:null,lostT:0,PS:{},
@@ -1315,9 +1348,9 @@ function netApplyStart(c){const N=NET;if(!c||!IDS.includes(c.ca)||!IDS.includes(
 function netBegin(){const N=NET;N.f=0;N.rng=seeded(N.seed);N.loc.p=0;held.p1={};held.p2={};press.p1=[];press.p2=[];
  const m=Math.random;Math.random=N.rng;try{frameN=0;stop=0;slow=0;flash=0;shake=0;LATER=[];startFight();if(window.__nt)F.forEach(f=>{f.hp=window.__nt;f.wins=1})}finally{Math.random=m}if(N.side>=0)netSend()}
 function netSend(){const N=NET;if(!N.r||N.side<0)return;const a=N.ins[N.side],top=a.length-1,b=Math.max(0,top-89);pub({ep:N.ep,b,in:a.slice(b,top+1)})}
-function netApply(p,c){const h={};for(let i=0;i<8;i++){h[KN[i]]=c>>i&1;if(c>>(i+8)&1)press[p].push({k:KN[i],t:NOW()})}held[p]=h}
+function netApply(p,c){const h={};for(let i=0;i<9;i++){h[KN[i]]=c>>i&1;if(c>>(i+9)&1)press[p].push({k:KN[i],t:NOW()})}held[p]=h}
 function netFrame(){const N=NET,f=N.f,s=N.side;if(N.lost)return false;
- if(s>=0&&N.ins[s][f+N.D]===undefined){N.ins[s][f+N.D]=(N.loc.h&255)|((N.loc.p&255)<<8);N.loc.p=0;netSend()}
+ if(s>=0&&N.ins[s][f+N.D]===undefined){N.ins[s][f+N.D]=(N.loc.h&511)|((N.loc.p&511)<<9);N.loc.p=0;netSend()}
  const a=N.ins[0][f],b=N.ins[1][f];if(a===undefined||b===undefined){N.stall++;return false}
  N.stall=0;netApply('p1',a);netApply('p2',b);
  const m=Math.random;Math.random=N.rng;try{logic()}finally{Math.random=m}
@@ -1512,7 +1545,7 @@ function netResultHint(){const N=NET,S=N.S;ctx.save();ctx.setTransform(UI,0,0,UI
 /* ---------- boucle principale ---------- */
 let last=0,acc=0;
 function tick(ts){requestAnimationFrame(tick);const dt=Math.min(100,ts-(last||ts));last=ts;acc+=dt;
- if(NET.r)netPoll();
+ padPoll();if(NET.r)netPoll();
  let steps=0;while(acc>=1000/60&&steps<4){acc-=1000/60;steps++;if(NET.on&&scene==='fight'){if(!netFrame()){acc=Math.min(acc,1000/60);break}}else logic()}
  netCatchUp();render()}
 function logic(){
