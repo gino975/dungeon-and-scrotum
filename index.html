@@ -1176,6 +1176,8 @@ function seeded(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>
 const realR=fn=>function(){const m=Math.random;Math.random=REALRND;try{return fn.apply(this,arguments)}finally{Math.random=m}};
 for(const k in SFX)if(typeof SFX[k]==='function')SFX[k]=realR(SFX[k]);
 victorySfx=realR(victorySfx);say=realR(say);music=realR(music);speak=realR(speak);charSfx=realR(charSfx);diceRoll=realR(diceRoll);diceLand=realR(diceLand);champPrep=realR(champPrep);
+// NETV: bump whenever what players send each other changes, so mismatched copies of the game refuse to mix
+const NETV=3,OLDMSG='Someone has an older copy of the game. Everyone must reload the page (Ctrl+F5).';
 const KB={U:1,D:2,Lt:4,Rt:8,J:16,K:32,L:64,X:128,G:256},KN=Object.keys(KB);// G = block button
 const NOROOM='Online play needs everyone signed in to Claude, with your friends invited to this game by name (a public link is not enough).';
 const NMAX=6,TMIN=4;
@@ -1241,7 +1243,7 @@ async function netOpen(role,code){const N=NET,t=++N.tok;N.role=role;N.code=code;
  let nr;try{try{nr=await r.join('dns-'+code.toLowerCase())}catch(e){const c=e&&(e.code||e.message)||e;
    if(onSite()&&!/[?&]mock/.test(location.search)){if(t!==N.tok)return;N.state='error';N.msg=c==='no_host'?'No room with the code '+code+'. Check the 4 letters with your host.':c==='code_taken'?'That room code is already taken. Try again.':'Could not connect ('+c+'). Check your internet and try again.';return}
    N.why='join: '+c;nr=codeRoom(r,code)}
-  await nr.presence({v:2,rc:code,role,nm:N.name,ch:IDS[N.ch],rdy:false,jt:N.jt,T:null,ep:null,b:null,in:null,sn:null,res:null,ping:null,pong:null})}catch(e){if(t===N.tok){N.state='error';N.msg=NOROOM}return}
+  await nr.presence({v:NETV,rc:code,role,nm:N.name,ch:IDS[N.ch],rdy:false,jt:N.jt,T:null,ep:null,b:null,in:null,sn:null,res:null,ping:null,pong:null})}catch(e){if(t===N.tok){N.state='error';N.msg=NOROOM}return}
  if(t!==N.tok){nr.leave().catch(()=>{});return}N.r=nr;
  if(role==='host'){N.S={v:1,ph:'lobby',kind:null,adm:[],pl:[],br:[],m:0,cur:null,cdn:0,note:'',last:null,phT:0,now:0};hostPub();enterLobby()}}
 function netHost(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';netOpen('host',Array.from({length:4},()=>A[REALRND()*A.length|0]).join(''))}
@@ -1288,7 +1290,7 @@ function hostTick(ps){const N=NET,S=N.S,now=Date.now();if(!S)return;const ids=ne
  const gone=id=>{if(ids.has(id)){delete N.miss[id];return false}if(!N.miss[id])N.miss[id]=now;return now-N.miss[id]>4000};
  if(scene!=='fight'&&now-N.pingT>600){N.pingT=now;pub({ping:now})}
  for(const p of ps){const pr=p.presence;if(!p.sameTab&&pr&&pr.pong&&pr.pong!==N.lastPong[p.peer]){N.lastPong[p.peer]=pr.pong;const r=now-pr.pong;if(r>0&&r<3000)N.rtt[p.peer]=N.rtt[p.peer]?N.rtt[p.peer]*0.7+r*0.3:r}}
- if(S.ph==='lobby'){const L=ps.filter(p=>p.presence&&p.presence.v===2&&(p.sameTab||p.presence.role==='guest')).sort((a,b)=>(b.sameTab-a.sameTab)||((+a.presence.jt||0)-(+b.presence.jt||0))||(a.peer<b.peer?-1:1)).slice(0,NMAX).map(p=>p.peer);
+ if(S.ph==='lobby'){const L=ps.filter(p=>p.presence&&p.presence.v===NETV&&(p.sameTab||p.presence.role==='guest')).sort((a,b)=>(b.sameTab-a.sameTab)||((+a.presence.jt||0)-(+b.presence.jt||0))||(a.peer<b.peer?-1:1)).slice(0,NMAX).map(p=>p.peer);
   if(L.join()!==S.adm.join()){S.adm=L;hostPub()}
   const n=L.length,ok=(n===2||n>=TMIN)&&L.every(id=>{const p=lobbyPres(id);return p&&p.rdy});
   if(ok){if(!N.cd)N.cd=now;const c=3-Math.floor((now-N.cd)/1000);if(c<=0)hostStartSession(L);else if(c!==S.cdn){S.cdn=c;hostPub()}}else{N.cd=0;if(S.cdn){S.cdn=0;hostPub()}}
@@ -1333,20 +1335,21 @@ function guestAdmit(){const N=NET,S=N.S;if(!S||!N.me)return;
  if(!S.pl.some(p=>p.id===N.me)&&Date.now()-N.t0>2500){netLeave();N.state='error';N.msg='A tournament is already under way in room '+N.code+'. Wait for it to finish.'}}
 function netPoll(){const N=NET;if(!N.r)return;let ps;try{ps=N.r.peers()}catch(e){return}
  const meP=ps.find(p=>p.sameTab);if(meP)N.me=meP.peer;
- N.PS={};for(const p of ps)if(!p.sameTab&&p.presence&&p.presence.v===2)N.PS[p.peer]=p.presence;
+ N.oldV=ps.some(p=>!p.sameTab&&p.presence&&p.presence.rc===N.code&&p.presence.v!==NETV);if(N.oldV){N.note=OLDMSG;N.noteT=Date.now()}
+ N.PS={};for(const p of ps)if(!p.sameTab&&p.presence&&p.presence.v===NETV)N.PS[p.peer]=p.presence;
  if(N.role==='host')hostTick(ps);
- else{const h=ps.find(p=>!p.sameTab&&p.presence&&p.presence.v===2&&p.presence.role==='host'&&p.presence.T);
+ else{const h=ps.find(p=>!p.sameTab&&p.presence&&p.presence.v===NETV&&p.presence.role==='host'&&p.presence.T);
   if(h){N.hostId=h.peer;N.lostT=0;const T=h.presence.T;if(T&&(!N.S||T.v!==N.S.v))N.S=T;
    if(h.presence.ping&&h.presence.ping!==N.lastPing){N.lastPing=h.presence.ping;pub({pong:h.presence.ping})}
    if(N.state==='connecting'&&scene==='online')guestAdmit()}
   else if(N.hostId){if(!N.lostT)N.lostT=Date.now();else if(Date.now()-N.lostT>4000){netLost('The host closed the room.');return}}
-  else if(N.state==='connecting'&&Date.now()-N.t0>12000){netLeave();N.state='error';N.msg='No game found with the code '+N.code+'. Check it with your friends.';return}}
+  else if(N.state==='connecting'&&Date.now()-N.t0>12000){netLeave();N.state='error';N.msg=N.oldV?OLDMSG:'No game found with the code '+N.code+'. Check it with your friends.';return}}
  if(!N.r)return;
  if(N.state!=='connecting')netReact();
  if(N.yank&&Date.now()>N.yank&&(scene==='vs'||scene==='fight'))netAfter();
  if(N.ep&&(scene==='fight'||scene==='vs')){for(const k of [0,1]){if(k===N.side)continue;const pr=N.PS[k?N.B:N.A];if(!pr||pr.ep!==N.ep||!Array.isArray(pr.in)||!Number.isInteger(pr.b))continue;
    if(N.side<0&&scene==='fight'&&pr.b>N.top[k]+1&&pr.b>N.f)N.lost=true;
-   for(let i=0;i<pr.in.length&&i<200;i++){const f=pr.b+i;if(N.ins[k][f]===undefined)N.ins[k][f]=pr.in[i]&65535}while(N.ins[k][N.top[k]+1]!==undefined)N.top[k]++}
+   for(let i=0;i<pr.in.length&&i<200;i++){const f=pr.b+i;if(N.ins[k][f]===undefined)N.ins[k][f]=pr.in[i]&262143}while(N.ins[k][N.top[k]+1]!==undefined)N.top[k]++}
   const pa=N.PS[N.A];if(N.side!==0&&pa&&pa.sn&&pa.ep===N.ep&&Number.isInteger(pa.sn.f)&&pa.sn.f>N.lastSn){N.lastSn=pa.sn.f;N.hsn=pa.sn;netCheck()}}}
 /* ----- one match: the two fighters send inputs, everyone (spectators too) runs the same fight ----- */
 function netApplyStart(c){const N=NET;if(!c||!IDS.includes(c.ca)||!IDS.includes(c.cb))return;N.doneEp=c.ep;N.ep=c.ep|0;N.seed=c.seed|0;N.D=clamp(c.D|0,2,20);N.A=c.a;N.B=c.b;N.cur=c;N.side=c.a===N.me?0:c.b===N.me?1:-1;
