@@ -1155,7 +1155,7 @@ function mockRoom(){// local multi-tab stand-in for testing on localhost only
    leave:async()=>{send({bye:1});gone=true;clearInterval(iv)},connected:()=>true}}}}
 // standalone website: no Claude room, so players link up directly (WebRTC through PeerJS).
 // The host is the hub: every guest sends its presence to the host, the host relays it to the others.
-const onSite=()=>!(window.claude&&typeof window.claude.use==='function');
+const onSite=()=>/(^|\.)(github\.io|netlify\.app|itch\.zone|itch\.io|hwcdn\.net)$/.test(location.hostname)||!(window.claude&&typeof window.claude.use==='function');
 const SITENOTE='Share the 4-letter room code with your friends. Works best at home: some school or work networks block direct connections.';
 let PEERJS=null;function loadPeer(){if(window.Peer)return Promise.resolve(true);if(!PEERJS)PEERJS=new Promise(res=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';s.onload=()=>res(!!window.Peer);s.onerror=()=>{PEERJS=null;res(false)};document.head.appendChild(s)});return PEERJS}
 function peerRoom(){return{join:name=>new Promise((ok,no)=>{
