@@ -121,7 +121,7 @@ function keyBlack(im){const w=im.naturalWidth,h=im.naturalHeight,[c,g]=mk(w,h);g
  g.putImageData(D,0,0);return c}
 // black backdrop -> transparency, keeping glow (alpha = brightness)
 function lumaKey(im){const w=im.naturalWidth,h=im.naturalHeight,[c,g]=mk(w,h);g.drawImage(im,0,0);const D=g.getImageData(0,0,w,h),d=D.data;for(let i=0;i<d.length;i+=4){const m=Math.max(d[i],d[i+1],d[i+2]),a=Math.min(1,m/255*1.6);if(a<0.02){d[i+3]=0;continue}d[i]=Math.min(255,d[i]/a);d[i+1]=Math.min(255,d[i+1]/a);d[i+2]=Math.min(255,d[i+2]/a);d[i+3]=a*255}g.putImageData(D,0,0);return c}
-const IDS0=['kraxx','singe','gabe','garnoth','jg'];const HAVE=new Set(['vsbg_kraxx','vsbg_singe','vsbg_gabe','vsbg_garnoth','vsbg_jg','vs_logo','bg_tavern','vs_kraxx','vs_singe','vs_gabe','vs_garnoth','vs_jg','win_kraxx','win_singe','win_gabe','win_garnoth','win_jg']);function optImg(n,src){if(!HAVE.has(src.split('/').pop().split('.')[0]))return Promise.resolve();return new Promise(ok=>{const i=new Image();i.onload=()=>{IMG[n]=i;ok()};i.onerror=()=>ok();i.src=src})}
+const IDS0=['kraxx','singe','gabe','garnoth','jg'];const HAVE=new Set(['bg_arbre','bg_manoir','vsbg_kraxx','vsbg_singe','vsbg_gabe','vsbg_garnoth','vsbg_jg','vs_logo','bg_tavern','vs_kraxx','vs_singe','vs_gabe','vs_garnoth','vs_jg','win_kraxx','win_singe','win_gabe','win_garnoth','win_jg']);function optImg(n,src){if(!HAVE.has(src.split('/').pop().split('.')[0]))return Promise.resolve();return new Promise(ok=>{const i=new Image();i.onload=()=>{IMG[n]=i;ok()};i.onerror=()=>ok();i.src=src})}
 function loadImg(n,src){return new Promise((ok,ko)=>{const i=new Image();i.onload=()=>{IMG[n]=i;ok()};i.onerror=ko;i.src=src})}
 function mk(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');return [c,g]}
 function kmeans(px,K,it){const n=px.length/3;const c=[];for(let k=0;k<K;k++){const j=Math.floor(Math.random()*n)*3;c.push([px[j],px[j+1],px[j+2]])}
@@ -954,12 +954,12 @@ function drawBG(){if(IMG.bgt){const im=curBg(),s=W/(im.naturalWidth||im.width),h
 let BGP=[];
 function bgGlow(){const k=ARENAS[ARI].bg()?ARENAS[ARI].k:'bar',t=frameN;
  if(k==='tree'){// light from the bark, slow breathing, petals and motes drifting down
-  const p=0.10+0.04*Math.sin(t/60);let g=ctx.createRadialGradient(W/2,H*0.3,20,W/2,H*0.3,W*0.42);g.addColorStop(0,`rgba(255,246,220,${p})`);g.addColorStop(1,'rgba(255,246,220,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  const p=0.10+0.04*Math.sin(t/60);let g=ctx.createRadialGradient(W*0.6,H*0.36,20,W*0.6,H*0.36,W*0.4);g.addColorStop(0,`rgba(255,246,220,${p})`);g.addColorStop(1,'rgba(255,246,220,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   if(BGP.length<46&&t%4===0)BGP.push({x:rnd(0,W),y:-10,vx:rnd(-.5,.2),vy:rnd(.5,1.3),l:0,m:rnd(500,900),s:rnd(2,5),r:Math.random()<0.35});
   ctx.save();ctx.globalCompositeOperation='lighter';for(const q of BGP){q.l++;q.x+=q.vx+Math.sin((q.l+q.m)/40)*0.6;q.y+=q.vy;ctx.globalAlpha=Math.min(1,q.l/40)*0.55*(q.y<H*0.8?1:Math.max(0,(H-q.y)/(H*0.2)));ctx.drawImage(glowTex(q.r?'#ff6a7a':'#fff4d8'),q.x-q.s*2,q.y-q.s*2,q.s*4,q.s*4)}ctx.restore();BGP=BGP.filter(q=>q.l<q.m&&q.y<H+10);return}
  if(k==='manor'){// candle warmth and chandelier sparkles high in the room
   const fl=0.06+0.02*Math.sin(t/9)+0.015*Math.sin(t/3.7);let g=ctx.createLinearGradient(0,0,0,H*0.6);g.addColorStop(0,`rgba(255,200,110,${fl})`);g.addColorStop(1,'rgba(255,200,110,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H*0.6);
-  if(BGP.length<30&&t%3===0)BGP.push({x:rnd(0,W),y:rnd(H*0.03,H*0.4),l:0,m:rnd(20,50),s:rnd(2,4.5)});
+  if(BGP.length<30&&t%3===0)BGP.push({x:W*[0.19,0.49,0.9][t%9/3|0]+rnd(-W*0.08,W*0.08),y:rnd(0,H*0.3),l:0,m:rnd(20,50),s:rnd(2,4.5)});
   ctx.save();ctx.globalCompositeOperation='lighter';for(const q of BGP){q.l++;const a=Math.sin(Math.PI*q.l/q.m);ctx.globalAlpha=a*0.9;ctx.drawImage(glowTex('#fff1c8'),q.x-q.s*3,q.y-q.s*3,q.s*6,q.s*6);ctx.fillStyle='rgba(255,255,240,'+a*0.8+')';ctx.fillRect(q.x-q.s*1.6,q.y-0.5,q.s*3.2,1);ctx.fillRect(q.x-0.5,q.y-q.s*1.6,1,q.s*3.2)}ctx.restore();BGP=BGP.filter(q=>q.l<q.m);return}
  const fl=0.05+0.03*Math.sin(frameN/7)+0.02*Math.sin(frameN/3.1);const g=ctx.createRadialGradient(200,150,10,200,150,220);g.addColorStop(0,`rgba(255,140,50,${fl})`);g.addColorStop(1,'rgba(255,140,50,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
 function drawTitleBg(dark){W2();drawBG();ctx.fillStyle=`rgba(8,3,2,${dark})`;ctx.fillRect(0,0,W,H);S1()}
@@ -1190,7 +1190,7 @@ const realR=fn=>function(){const m=Math.random;Math.random=REALRND;try{return fn
 for(const k in SFX)if(typeof SFX[k]==='function')SFX[k]=realR(SFX[k]);
 victorySfx=realR(victorySfx);say=realR(say);music=realR(music);speak=realR(speak);charSfx=realR(charSfx);diceRoll=realR(diceRoll);diceLand=realR(diceLand);champPrep=realR(champPrep);
 // NETV: bump whenever what players send each other changes, so mismatched copies of the game refuse to mix
-const NETV=4,OLDMSG='Someone has an older copy of the game. Everyone must reload the page (Ctrl+F5).';
+const NETV=5,OLDMSG='Someone has an older copy of the game. Everyone must reload the page (Ctrl+F5).';
 const KB={U:1,D:2,Lt:4,Rt:8,J:16,K:32,L:64,X:128,G:256},KN=Object.keys(KB);// G = block button
 const NOROOM='Online play needs everyone signed in to Claude, with your friends invited to this game by name (a public link is not enough).';
 const NMAX=6,TMIN=4;
